@@ -1,30 +1,83 @@
 import { useState } from 'react'
-import { GoogleLogin } from '@react-oauth/google'
+import {
+  createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup,
+  updateProfile, sendPasswordResetEmail,
+} from 'firebase/auth'
+import { auth, googleProvider } from './firebase'
 import { playPlaneSound } from './sound'
+import Globe from './Globe'
+import Plane from './Plane'
 
-const FLIGHT_MS = 2400
+const FLIGHT_MS = 2600
 
-function Plane() {
-  return (
-    <svg className="plane" viewBox="0 0 420 170" aria-hidden>
-      <path className="p-tail" d="M40 78 L18 14 L66 14 L118 74Z" />
-      <path className="p-wing-far" d="M200 96 L165 138 L205 138 L262 100Z" />
-      <path className="p-body" d="M16 92C16 72 56 64 130 64H338C382 64 408 80 408 92C408 104 382 114 338 114H130C56 114 16 110 16 92Z" />
-      <path className="p-stripe" d="M30 100H392" />
-      <path className="p-win" d="M350 74Q380 76 394 88L350 88Z" />
-      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-        <circle key={i} className="p-win" cx={120 + i * 26} cy="84" r="5" />
-      ))}
-      <path className="p-wing" d="M185 100L128 156L190 156L275 106Z" />
-      <ellipse className="p-engine" cx="222" cy="132" rx="30" ry="12" />
-    </svg>
-  )
+const ERRORS = {
+  'auth/invalid-credential': 'Wrong email or password.',
+  'auth/email-already-in-use': 'That email already has an account. Try signing in.',
+  'auth/weak-password': 'Password must be at least 6 characters.',
+  'auth/invalid-email': 'Please enter a valid email address.',
+  'auth/too-many-requests': 'Too many attempts. Please wait a bit and try again.',
+  'auth/unauthorized-domain': 'This website address is not allowed in Firebase yet.',
+  'auth/popup-closed-by-user': '',
 }
 
-export default function Login({ onLogin }) {
+function FlyPlane({ go }) {
+  return <Plane className={`fly-plane ${go ? 'go' : ''}`} />
+}
+
+const GoogleG = () => (
+  <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
+    <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" />
+    <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z" />
+    <path fill="#FBBC05" d="M10.5 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z" />
+    <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.8 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z" />
+  </svg>
+)
+
+export default function Login({ onStart, onDone }) {
+  const [mode, setMode] = useState('signin')
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState({ text: '', ok: false })
   const [flying, setFlying] = useState(false)
+  const signup = mode === 'signup'
+
+  const fail = (err) => setMsg({ text: ERRORS[err.code] ?? 'Something went wrong. Please try again.', ok: false })
+  const finish = (user) => {
+    playPlaneSound(FLIGHT_MS / 1000)
+    setFlying(true)
+    setTimeout(() => { onStart(user); onDone() }, FLIGHT_MS)
+  }
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true); setMsg({ text: '', ok: false })
+    try {
+      if (signup) {
+        const cred = await createUserWithEmailAndPassword(auth, email, password)
+        if (name.trim()) await updateProfile(cred.user, { displayName: name.trim() })
+        finish(cred.user)
+      } else {
+        finish((await signInWithEmailAndPassword(auth, email, password)).user)
+      }
+    } catch (err) { fail(err) } finally { setBusy(false) }
+  }
+
+  const google = async () => {
+    setBusy(true); setMsg({ text: '', ok: false })
+    try { finish((await signInWithPopup(auth, googleProvider)).user) }
+    catch (err) { fail(err) } finally { setBusy(false) }
+  }
+
+  const reset = async () => {
+    if (!email) { setMsg({ text: 'Type your email first, then click "Forgot password".', ok: false }); return }
+    try { await sendPasswordResetEmail(auth, email); setMsg({ text: 'Password reset email sent. Check your inbox.', ok: true }) }
+    catch (err) { fail(err) }
+  }
 
   return (
+    <>
     <main className={`login ${flying ? 'flying' : ''}`}>
       <div className="panel">
         <div className="sky">
@@ -38,29 +91,37 @@ export default function Login({ onLogin }) {
           <p className="tag">Night flights, found for you.</p>
         </div>
 
-        <Plane />
+        <Globe spinFast={flying} />
 
         <section className="card">
-          <h2>Welcome aboard</h2>
-          <p>Sign in to search flights and chat with your travel agent.</p>
-          <GoogleLogin
-            theme="outline"
-            size="large"
-            shape="pill"
-            text="continue_with"
-            width="280"
-            onSuccess={(res) => {
-              if (!res.credential) return
-              const credential = res.credential
-              playPlaneSound(FLIGHT_MS / 1000)
-              setFlying(true)
-              setTimeout(() => onLogin(credential), FLIGHT_MS)
-            }}
-            onError={() => alert('Google sign-in failed. Check your Client ID and allowed origins.')}
-          />
-          <small>We only save your name, email and photo.</small>
+          <h2>{signup ? 'Create your account' : 'Welcome aboard'}</h2>
+          <p>{signup ? 'It takes a few seconds.' : 'Sign in to search flights and chat with your travel agent.'}</p>
+
+          <form className="auth" onSubmit={submit}>
+            {signup && (
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" />
+            )}
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" autoComplete="email" />
+            <input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)}
+              placeholder="Password" autoComplete={signup ? 'new-password' : 'current-password'} />
+            {!signup && <button type="button" className="link right" onClick={reset}>Forgot password?</button>}
+            {msg.text && <p className={`msg ${msg.ok ? 'ok' : ''}`} role="alert">{msg.text}</p>}
+            <button className="primary" disabled={busy}>{signup ? 'Create account' : 'Sign in'}</button>
+          </form>
+
+          <div className="divider">or</div>
+          <button type="button" className="gbtn" onClick={google} disabled={busy}><GoogleG /> Continue with Google</button>
+
+          <small>
+            {signup ? 'Already have an account? ' : 'New here? '}
+            <button type="button" className="link" onClick={() => { setMode(signup ? 'signin' : 'signup'); setMsg({ text: '', ok: false }) }}>
+              {signup ? 'Sign in' : 'Create an account'}
+            </button>
+          </small>
         </section>
       </div>
     </main>
+    <FlyPlane go={flying} />
+    </>
   )
 }

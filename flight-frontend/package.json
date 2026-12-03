@@ -11,9 +11,13 @@
   },
   "dependencies": {
     "@react-oauth/google": "^0.13.5",
+    "firebase": "^13.4.0",
     "jwt-decode": "^4.0.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { searchFlights, searchLocations } from './api'
 import Chat from './Chat'
+import Plane from './Plane'
 
 const POPULAR = [
   { iata: 'DEL', city: 'Delhi', name: 'Indira Gandhi International' },
@@ -44,24 +45,60 @@ function AirportInput({ title, value, onPick }) {
   )
 }
 
-// Shows every simple field the server returns, so it works before we know the exact shape.
-function FlightCard({ f }) {
-  const { price, currency, price_insight, ...rest } = f
-  const details = Object.entries(rest).filter(([, v]) => v !== null && typeof v !== 'object')
+const mins = (d) => {
+  const m = /(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?/.exec(d || '')
+  return (+m[1] || 0) * 60 + (+m[2] || 0)
+}
+const SORTS = {
+  price: { label: 'Cheapest', fn: (a, b) => Number(a.price) - Number(b.price) },
+  fastest: { label: 'Fastest', fn: (a, b) => mins(a.duration) - mins(b.duration) },
+  stops: { label: 'Fewest stops', fn: (a, b) => a.stops - b.stops || Number(a.price) - Number(b.price) },
+  early: { label: 'Earliest departure', fn: (a, b) => String(a.depart).localeCompare(String(b.depart)) },
+}
+const clock = (iso) => String(iso).slice(11, 16)
+const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+const dayDiff = (a, b) => Math.round((new Date(String(b).slice(0, 10)) - new Date(String(a).slice(0, 10))) / 864e5)
+
+function FlightCard({ f, cheapest, fastest }) {
+  const plus = dayDiff(f.depart, f.arrive)
+  const until = new Date(f.offer_expires)
+  const verdict = f.price_insight?.verdict
   return (
     <article className="flight">
-      <div className="flight-info">
-        {details.map(([k, v]) => <span key={k}><b>{k.replace(/_/g, ' ')}</b> {String(v)}</span>)}
+      <div className="f-main">
+        <div className="f-top">
+          <strong className="f-airline">{f.airline}</strong>
+          {cheapest && <span className="tag good">Cheapest</span>}
+          {fastest && <span className="tag">Fastest</span>}
+        </div>
+        <div className="f-route">
+          <div><b>{clock(f.depart)}</b><small>{day(f.depart)}</small></div>
+          <div className="f-line">
+            <span>{f.duration}</span><i />
+            <span>{f.stops === 0 ? 'Non-stop' : `${f.stops} stop${f.stops > 1 ? 's' : ''}`}</span>
+          </div>
+          <div><b>{clock(f.arrive)}{plus > 0 && <sup>+{plus}</sup>}</b><small>{day(f.arrive)}</small></div>
+        </div>
+        <ul className="f-chips">
+          <li>{f.cabin}</li>
+          {f.wifi && <li>Wi-Fi</li>}
+          <li>{f.refundable ? 'Refundable' : 'Non-refundable'}</li>
+          <li>{f.changeable ? 'Changeable' : 'Not changeable'}</li>
+          {f.co2_kg != null && <li>{f.co2_kg} kg CO₂</li>}
+        </ul>
       </div>
-      <div className="flight-price">
-        <strong>{currency ?? ''} {price}</strong>
-        {price_insight && <em>{typeof price_insight === 'string' ? price_insight : JSON.stringify(price_insight)}</em>}
+      <div className="f-price">
+        <strong>{f.currency} {Number(f.price).toFixed(2)}</strong>
+        {verdict && <em title={f.price_insight.basis}>{verdict}</em>}
+        {!Number.isNaN(until.getTime()) && (
+          <small>Offer valid until {until.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small>
+        )}
       </div>
     </article>
   )
 }
 
-export default function Hero({ user }) {
+export default function Hero({ user, onSignOut }) {
   const [from, setFrom] = useState(null)
   const [to, setTo] = useState(null)
   const [date, setDate] = useState('')
@@ -70,6 +107,21 @@ export default function Hero({ user }) {
   const [status, setStatus] = useState('idle')
   const [flights, setFlights] = useState([])
   const [error, setError] = useState('')
+  const [sort, setSort] = useState('price')
+  const [nonstop, setNonstop] = useState(false)
+
+  // Scrolling drives --p (0 to 1): the big plane flies away and the next part slides in.
+  const homeRef = useRef(null)
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    const onScroll = () => {
+      const v = Math.min(1, window.scrollY / (window.innerHeight * 0.8))
+      homeRef.current?.style.setProperty('--p', v)
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   const search = async (e) => {
     e.preventDefault()
@@ -78,16 +130,29 @@ export default function Hero({ user }) {
     try {
       setFlights(await searchFlights({ origin: from.iata, destination: to.iata, date, adults, cabin }))
       setStatus('done')
+      setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
     } catch (err) {
       setError(err.message); setStatus('error')
     }
   }
 
+  const shown = flights.filter((f) => !nonstop || f.stops === 0).sort(SORTS[sort].fn)
+  const lowest = Math.min(...flights.map((f) => Number(f.price)))
+  const quickest = Math.min(...flights.map((f) => mins(f.duration)))
+
   return (
-    <div className="home">
+    <div className="home" ref={homeRef}>
+      <div className="home-sky" aria-hidden>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path d="M-5 82C25 55 45 95 70 62S100 32 110 22" />
+          <path d="M-5 30C20 10 40 40 60 20S90 5 110 12" />
+        </svg>
+        <span className="cloud d1" /><span className="cloud d2" /><span className="cloud d3" />
+      </div>
+      <Plane className="scroll-plane" />
       <header className="nav">
         <strong>Redeye</strong>
-        <span><img src={user.picture} alt="" referrerPolicy="no-referrer" /> {user.name.split(' ')[0]}</span>
+        <span>{user.picture && <img src={user.picture} alt="" referrerPolicy="no-referrer" />} {user.name.split(' ')[0]} <button className="signout" onClick={onSignOut}>Sign out</button></span>
       </header>
 
       <section className="search-hero">
@@ -118,9 +183,21 @@ export default function Hero({ user }) {
       </section>
 
       {status === 'done' && (
-        <section className="results">
+        <section className="results" id="results">
+          <div className="sortbar">
+            <span>{shown.length} flight{shown.length === 1 ? '' : 's'}</span>
+            <div role="group" aria-label="Sort flights">
+              {Object.entries(SORTS).map(([k, v]) => (
+                <button key={k} className={sort === k ? 'on' : ''} onClick={() => setSort(k)}>{v.label}</button>
+              ))}
+            </div>
+            <label><input type="checkbox" checked={nonstop} onChange={(e) => setNonstop(e.target.checked)} /> Non-stop only</label>
+          </div>
           {flights.length === 0 ? <p>No flights found for that day. Try another date.</p>
-            : flights.map((f, i) => <FlightCard key={i} f={f} />)}
+            : shown.length === 0 ? <p>No non-stop flights on this day. Untick “Non-stop only” to see all.</p>
+            : shown.map((f) => (
+              <FlightCard key={f.id} f={f} cheapest={Number(f.price) === lowest} fastest={mins(f.duration) === quickest} />
+            ))}
         </section>
       )}
 
@@ -133,6 +210,12 @@ export default function Hero({ user }) {
             </button>
           ))}
         </div>
+      </section>
+
+      <section className="steps">
+        <article><h3>Search</h3><p>Pick two airports and a date. Results come straight from live flight data.</p></article>
+        <article><h3>Price insight</h3><p>Every flight shows whether the price is a good one, based on past searches.</p></article>
+        <article><h3>Ask the agent</h3><p>Not sure where to go? Chat with the agent and let it search for you.</p></article>
       </section>
 
       <Chat />
