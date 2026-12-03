@@ -43,15 +43,21 @@ def run_agent(user_query: str, max_steps: int = 10) -> str:
         if not msg.tool_calls:
             return msg.content or ""
 
+        if msg.content and msg.content.strip():
+            print(f"\n[Agent Reasons] {msg.content.strip()}")
+
         # Save the assistant turn (plain dict -> works across providers)
-        messages.append({
-            "role": "assistant",
-            "content": msg.content or "",
-            "tool_calls": [{"id": tc.id, "type": "function",
-                            "function": {"name": tc.function.name,
-                                         "arguments": tc.function.arguments}}
-                           for tc in msg.tool_calls],
-        })
+        tool_calls = []
+        for tc in msg.tool_calls:
+            item = {"id": tc.id, "type": "function",
+                    "function": {"name": tc.function.name,
+                                 "arguments": tc.function.arguments}}
+            extra = (tc.model_extra or {}).get("extra_content")
+            if extra:
+                item["extra_content"] = extra
+            tool_calls.append(item)
+        messages.append({"role": "assistant", "content": msg.content or "",
+                         "tool_calls": tool_calls})
 
         # Action + Observation
         for tc in msg.tool_calls:
