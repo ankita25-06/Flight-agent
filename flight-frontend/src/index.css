@@ -1,0 +1,89 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&display=swap');
+
+:root { --night:#050a1f; --deep:#0e1a4a; --ink:#e9eeff; --cabin:#ffc46b; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--night); color:var(--ink); font-family:'Space Grotesk',system-ui,sans-serif; }
+
+.login { min-height:100vh; display:grid; place-items:center; position:relative; overflow:hidden;
+  background: radial-gradient(ellipse at 50% 130%, var(--deep) 0, transparent 65%), var(--night); }
+
+.stars { position:absolute; inset:0; animation:twinkle 5s ease-in-out infinite alternate;
+  background-size:320px 320px;
+  background-image:
+    radial-gradient(1.5px 1.5px at 20% 30%,#fff,transparent), radial-gradient(1px 1px at 70% 18%,#fff,transparent),
+    radial-gradient(1.5px 1.5px at 88% 68%,#cfdcff,transparent), radial-gradient(1px 1px at 42% 82%,#fff,transparent),
+    radial-gradient(1px 1px at 8% 62%,#fff,transparent), radial-gradient(1px 1px at 58% 50%,#cfdcff,transparent); }
+@keyframes twinkle { to { opacity:.45; } }
+
+.route { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.route path { fill:none; stroke:var(--cabin); stroke-width:.25; stroke-dasharray:1.5 1.5; opacity:.35;
+  vector-effect:non-scaling-stroke; }
+
+.card { position:relative; z-index:1; max-width:420px; margin:24px; padding:44px 36px; text-align:center;
+  border-radius:20px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12);
+  backdrop-filter:blur(14px); transition:opacity .6s, transform .6s; }
+.card h1 { margin:0 0 10px; font-size:2.2rem; font-weight:600; }
+.card p { margin:0 0 28px; line-height:1.5; opacity:.72; }
+.card > div { display:flex; justify-content:center; }
+
+.plane { position:absolute; left:-90px; bottom:12%; width:64px; height:64px; fill:var(--cabin);
+  transform:rotate(70deg); opacity:0; filter:drop-shadow(0 0 14px var(--cabin)); }
+.flying .card { opacity:0; transform:scale(.96) translateY(-8px); }
+.flying .plane { opacity:1; animation:fly 2.2s cubic-bezier(.45,.05,.9,.6) forwards; }
+@keyframes fly { to { left:108%; bottom:82%; transform:rotate(52deg); } }
+
+.hero { min-height:100vh; display:grid; place-content:center; justify-items:center; gap:8px; animation:arrive 1s ease-out; }
+.hero img { width:72px; height:72px; border-radius:50%; border:2px solid var(--cabin); }
+@keyframes arrive { from { opacity:0; } }
+
+@media (prefers-reduced-motion: reduce) { .stars, .hero { animation:none; } .flying .plane { animation-duration:.4s; } }
+
+/* ---------- home / hero ---------- */
+.home { min-height:100vh; padding-bottom:120px; background:radial-gradient(ellipse at 50% 130%, var(--deep) 0, transparent 60%), var(--night); animation:arrive 1s ease-out; }
+.nav { display:flex; justify-content:space-between; align-items:center; padding:18px 32px; }
+.nav img { width:30px; height:30px; border-radius:50%; vertical-align:middle; margin-right:6px; border:1px solid var(--cabin); }
+.search-hero { max-width:1100px; margin:0 auto; padding:48px 24px 24px; }
+.search-hero h1 { font-size:clamp(2rem,5vw,3.4rem); margin:0 0 28px; font-weight:600; }
+.search { position:relative; display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; padding:20px; border-radius:20px; overflow:hidden;
+  background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12); backdrop-filter:blur(14px); }
+.field { position:relative; display:flex; flex-direction:column; gap:6px; font-size:.9rem; opacity:.95; }
+.field input, .field select { padding:12px; border-radius:10px; border:1px solid rgba(255,255,255,.18); background:rgba(5,10,31,.6); color:var(--ink); font:inherit; }
+.field input:focus-visible, .field select:focus-visible, .go:focus-visible, .chat-fab:focus-visible { outline:2px solid var(--cabin); outline-offset:2px; }
+.options { position:absolute; top:100%; left:0; right:0; z-index:5; margin:4px 0 0; padding:4px; list-style:none; border-radius:10px; background:#0b1438; border:1px solid rgba(255,255,255,.18); }
+.options button { width:100%; text-align:left; padding:8px 10px; background:none; border:0; border-radius:8px; color:var(--ink); font:inherit; cursor:pointer; }
+.options button:hover { background:rgba(255,196,107,.15); }
+.options span { display:block; font-size:.78rem; opacity:.6; }
+.go { align-self:end; padding:13px 18px; border:0; border-radius:10px; background:var(--cabin); color:#1a1200; font:inherit; font-weight:600; cursor:pointer; }
+.go:disabled { opacity:.6; cursor:wait; }
+.bar-plane { position:absolute; left:-60px; top:50%; width:36px; height:36px; fill:var(--cabin); transform:rotate(90deg); opacity:0; pointer-events:none; }
+.searching .bar-plane { opacity:1; animation:cross 1.4s ease-in-out infinite; }
+@keyframes cross { to { left:105%; } }
+.error { color:#ff9b9b; margin:12px 4px 0; }
+
+.results { max-width:1100px; margin:0 auto; padding:8px 24px; display:grid; gap:12px; }
+.flight { display:flex; justify-content:space-between; gap:16px; padding:18px 20px; border-radius:14px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); }
+.flight-info { display:flex; flex-wrap:wrap; gap:6px 18px; font-size:.92rem; }
+.flight-info b { opacity:.6; font-weight:400; margin-right:4px; }
+.flight-price { text-align:right; min-width:130px; }
+.flight-price strong { display:block; font-size:1.4rem; color:var(--cabin); }
+.flight-price em { font-size:.8rem; opacity:.75; font-style:normal; }
+
+.popular { max-width:1100px; margin:32px auto 0; padding:0 24px; }
+.popular h2 { font-size:1.2rem; font-weight:600; }
+.popular div { display:flex; flex-wrap:wrap; gap:12px; }
+.popular button { display:flex; flex-direction:column; gap:4px; min-width:140px; padding:16px; text-align:left; border-radius:14px; cursor:pointer; color:var(--ink); font:inherit;
+  background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12); transition:transform .2s, border-color .2s; }
+.popular button:hover { transform:translateY(-4px) rotate(-1deg); border-color:var(--cabin); }
+.popular span { opacity:.6; font-size:.85rem; }
+
+.chat-fab { position:fixed; right:24px; bottom:24px; z-index:20; width:56px; height:56px; border-radius:50%; border:0; font-size:1.4rem; cursor:pointer; background:var(--cabin); color:#1a1200; box-shadow:0 0 24px rgba(255,196,107,.5); }
+.chat { position:fixed; right:24px; bottom:92px; z-index:20; width:min(380px,calc(100vw - 48px)); height:460px; display:flex; flex-direction:column; border-radius:18px; overflow:hidden; background:#0b1438; border:1px solid rgba(255,255,255,.18); }
+.chat-log { flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:10px; }
+.chat-log p { margin:0; padding:10px 12px; max-width:85%; border-radius:12px; line-height:1.45; white-space:pre-wrap; }
+.chat-log .assistant { background:rgba(255,255,255,.08); align-self:flex-start; }
+.chat-log .user { background:var(--cabin); color:#1a1200; align-self:flex-end; }
+.typing { opacity:.7; font-style:italic; }
+.chat form { display:flex; gap:8px; padding:10px; border-top:1px solid rgba(255,255,255,.12); }
+.chat form input { flex:1; padding:10px; border-radius:10px; border:1px solid rgba(255,255,255,.18); background:rgba(5,10,31,.6); color:var(--ink); font:inherit; }
+.chat form button { padding:0 14px; border:0; border-radius:10px; background:var(--cabin); font-weight:600; cursor:pointer; }
+@media (prefers-reduced-motion: reduce) { .searching .bar-plane, .popular button { animation:none; transition:none; } }
