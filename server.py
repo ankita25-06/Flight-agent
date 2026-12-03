@@ -1,11 +1,8 @@
-"""
-FastAPI server for the flight agent website.
 
-Run:  uvicorn server:app --reload        (serves http://localhost:8000)
-Keys live in a .env file next to this file (never commit it).
-"""
-import json
+import os
 import time
+import json
+
 
 from dotenv import load_dotenv
 
@@ -21,10 +18,14 @@ from flight_tools_duffel import (
     HEADERS, SYSTEM, TOOL_FUNCS, get_price_insight, search_flights,
 )
 
+ORIGINS = ["http://localhost:5173"] + [
+    o.strip() for o in os.environ.get("FRONTEND_ORIGIN", "").split(",") if o.strip()
+]
+
 app = FastAPI(title="Flight Agent API")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )

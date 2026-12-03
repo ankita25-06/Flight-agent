@@ -15,7 +15,8 @@ HEADERS = {
 }
 
 #price history
-db = sqlite3.connect("price_history.db", check_same_thread=False)
+DB_PATH = "/tmp/price_history.db" if os.environ.get("VERCEL") else "price_history.db"
+db = sqlite3.connect(DB_PATH, check_same_thread=False)
 db.execute("CREATE TABLE IF NOT EXISTS prices (route TEXT, price REAL, currency TEXT, seen_at TEXT)")
 _last_search_prices: list[float] = []
 
