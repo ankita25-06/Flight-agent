@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { searchFlights, searchLocations } from './api'
-import Chat from './Chat'
+import Chat from './chat'
 import Plane from './Plane'
 
 const POPULAR = [
