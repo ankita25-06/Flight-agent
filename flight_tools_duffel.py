@@ -1,0 +1,168 @@
+import os
+import re
+import sqlite3
+from datetime import date as _date, datetime, timezone
+
+import requests
+
+DUFFEL_URL = "https://api.duffel.com/air/offer_requests"
+
+HEADERS = {
+    "Authorization" : f"Bearer {os.environ.get('DUFFEL_TOKEN',' ')}",
+    "Duffel-Version" : "v2",
+    "Accept" : "application/json",
+    "Content-Type" : "application/json",
+}
+
+#price history
+db = sqlite3.connect("price_history.db", check_same_thread=False)
+db.execute("CREATE TABLE IF NOT EXISTS prices (route TEXT, price REAL, currency TEXT, seen_at TEXT)")
+_last_search_prices: list[float] = []
+
+
+def _fmt_duration(iso: str | None) -> str | None:
+    """'PT14H25M' -> '14h 25m'"""
+    m = re.match(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?", iso or "")
+    if not m:
+        return None
+    d, h, mi = (int(x or 0) for x in m.groups())
+    return f"{d * 24 + h}h {mi}m"
+
+#Tool 1 : Flight Search -> rich details per offer
+
+def search_flights(origin, destination, date, cabin_class="economy", adults=1):
+    body = {"data": {
+        "slices": [{"origin": origin.upper(), "destination": destination.upper(),
+                    "departure_date": date}],
+        "passengers": [{"type": "adult"} for _ in range(adults)],
+        "cabin_class": cabin_class,
+    }}
+    r = requests.post(DUFFEL_URL, params={"return_offers": "true"},
+                      headers=HEADERS, json=body, timeout=45)
+    if r.status_code >= 400:
+        return {"error": r.text[:300]}
+
+    offers = r.json()["data"]["offers"]
+    offers.sort(key=lambda o: float(o["total_amount"]))
+    results = []
+    for o in offers[:6]:
+        sl = o["slices"][0]
+        segs = sl["segments"]
+        seg_pax = (segs[0].get("passengers") or [{}])[0]
+        cond = o.get("conditions") or {}
+
+        def allowed(key):
+            return (cond.get(key) or {}).get("allowed")
+
+        results.append({
+            "id": o["id"],
+            "airline": o["owner"]["name"],
+            "flight_numbers": [s["marketing_carrier"]["iata_code"] + s["marketing_carrier_flight_number"]
+                               for s in segs],
+            "depart": segs[0]["departing_at"],
+            "arrive": segs[-1]["arriving_at"],
+            "duration": _fmt_duration(sl.get("duration")),
+            "stops": len(segs) - 1,
+            "via": [s["destination"]["iata_code"] for s in segs[:-1]],
+            "aircraft": [(s.get("aircraft") or {}).get("name") for s in segs],
+            "cabin": seg_pax.get("cabin_class_marketing_name"),
+            "baggage": {b["type"]: b["quantity"] for b in seg_pax.get("baggages", [])},
+            "wifi": ((seg_pax.get("cabin") or {}).get("amenities") or {}).get("wifi", {}).get("available"),
+            "refundable": allowed("refund_before_departure"),
+            "changeable": allowed("change_before_departure"),
+            "co2_kg": o.get("total_emissions_kg"),
+            "price": float(o["total_amount"]),
+            "currency": o["total_currency"],
+            "offer_expires": o.get("expires_at"),
+        })
+
+    if results:
+        _last_search_prices[:] = [x["price"] for x in results]
+        cheapest = results[0]
+        db.execute("INSERT INTO prices VALUES (?,?,?,?)",
+                   (f"{origin.upper()}-{destination.upper()}", cheapest["price"],
+                    cheapest["currency"], datetime.now(timezone.utc).isoformat()))
+        db.commit()
+    return results
+
+#Tool 2 : Price verdict
+def get_price_insight(origin, destination, price):
+    route = f"{origin.upper()}-{destination.upper()}"
+    hist = [row[0] for row in db.execute("SELECT price FROM prices WHERE route=?", (route,))]
+
+    if len(hist) >= 20:
+        pct = round(sum(p <= price for p in hist) / len(hist) * 100)
+        verdict = "LOW - good deal" if pct <= 25 else "HIGH" if pct >= 75 else "TYPICAL"
+        avg = sum(hist) / len(hist)
+        return {"verdict": verdict, "basis": f"{len(hist)} past searches on this route",
+                "cheaper_than_percent_of_past_fares": 100 - pct,
+                "route_average": round(avg, 2),
+                "vs_average_percent": round((price - avg) / avg * 100, 1)}
+
+    # Not enough history yet -> relative verdict only (be honest about it)
+    if _last_search_prices:
+        lo = min(_last_search_prices)
+        gap = round((price - lo) / lo * 100, 1)
+        return {"verdict": "CHEAPEST of today's options" if gap <= 1
+                else f"{gap}% above today's cheapest option",
+                "basis": f"only {len(hist)} past searches - no reliable 'low/high' yet, "
+                         "compared against today's options only"}
+    return {"verdict": "unknown", "basis": "no data"}
+
+
+#Tool 3 : Destination Weather
+def get_destination_weather(city, date):
+    g = requests.get("https://geocoding-api.open-meteo.com/v1/search",
+                     params={"name": city, "count": 1}, timeout=15).json()
+    if not g.get("results"):
+        return {"error": "city not found"}
+    p = g["results"][0]
+    w = requests.get("https://api.open-meteo.com/v1/forecast", params={
+        "latitude": p["latitude"], "longitude": p["longitude"],
+        "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
+        "timezone": "auto", "start_date": date, "end_date": date}, timeout=15).json()
+    if "daily" not in w:
+        return {"note": "Forecast not available for that date (only ~16 days ahead)"}
+    d = w["daily"]
+    return {"city": p["name"], "date": date, "max_c": d["temperature_2m_max"][0],
+            "min_c": d["temperature_2m_min"][0], "rain_mm": d["precipitation_sum"][0]}
+
+
+TOOL_FUNCS = {
+    "search_flights": search_flights,
+    "get_price_insight": get_price_insight,
+    "get_destination_weather": get_destination_weather,
+}
+
+TOOLS = [
+    {"name": "search_flights",
+     "description": "Search real flight offers (cheapest first). Use IATA airport codes. Date is required.",
+     "input_schema": {"type": "object", "properties": {
+         "origin": {"type": "string"}, "destination": {"type": "string"},
+         "date": {"type": "string", "description": "YYYY-MM-DD"},
+         "cabin_class": {"type": "string", "enum": ["economy", "premium_economy", "business", "first"]},
+         "adults": {"type": "integer"}},
+         "required": ["origin", "destination", "date"]}},
+    {"name": "get_price_insight",
+     "description": "Say whether a flight price is low/typical/high for the route. Call for each offer.",
+     "input_schema": {"type": "object", "properties": {
+         "origin": {"type": "string"}, "destination": {"type": "string"},
+         "price": {"type": "number"}},
+         "required": ["origin", "destination", "price"]}},
+    {"name": "get_destination_weather",
+     "description": "Weather forecast for the destination city on the arrival date.",
+     "input_schema": {"type": "object", "properties": {
+         "city": {"type": "string"}, "date": {"type": "string", "description": "YYYY-MM-DD"}},
+         "required": ["city", "date"]}},
+]
+
+SYSTEM = f"""You are a flight booking assistant. Today is {_date.today().isoformat()}.
+If the user has not given a travel date, ask for it before searching.
+Work step by step and briefly state your reasoning before each tool call.
+1. Search flights. 2. Call get_price_insight for EVERY offer. 3. Call get_destination_weather
+for the arrival date.
+Final answer, per option: airline + flight numbers, depart/arrive, duration, stops and via
+cities, aircraft, cabin, baggage, wifi, refundable/changeable, CO2, price + currency, and the
+price verdict with its basis. If the verdict basis is weak (little history), say so plainly.
+Finish with a clear recommendation (best value / fastest / most flexible) plus the weather
+note, then ask whether to proceed. Never invent data - use tool results only."""
