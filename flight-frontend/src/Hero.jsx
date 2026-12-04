@@ -58,7 +58,6 @@ const SORTS = {
 const clock = (iso) => String(iso).slice(11, 16)
 const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 const dayDiff = (a, b) => Math.round((new Date(String(b).slice(0, 10)) - new Date(String(a).slice(0, 10))) / 864e5)
-const [chatTrigger, setChatTrigger] = useState(null)
 
 function FlightCard({ f, cheapest, fastest }) {
   const plus = dayDiff(f.depart, f.arrive)
@@ -110,6 +109,7 @@ export default function Hero({ user, onSignOut }) {
   const [error, setError] = useState('')
   const [sort, setSort] = useState('price')
   const [nonstop, setNonstop] = useState(false)
+  const [chatTrigger, setChatTrigger] = useState(null)
 
   // Scrolling drives --p (0 to 1): the big plane flies away and the next part slides in.
   const homeRef = useRef(null)
