@@ -1,7 +1,7 @@
 // Isometric airliner (3D look), drawn in SVG. It flies nose-first toward the bottom-left.
 export default function IsoPlane({ className = '' }) {
   return (
-    <svg className={className} viewBox="0 0 354 292" aria-hidden>
+    <svg className={className} viewBox="0 0 354 292" aria-hidden focusable="false" style={{ background: 'none' }}>
   <defs>
     <linearGradient id="isoBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffffff"/><stop offset=".55" stopColor="#ffffff"/><stop offset="1" stopColor="#d6d9ee"/></linearGradient>
   </defs>
