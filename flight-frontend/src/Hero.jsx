@@ -22,14 +22,22 @@ function AirportInput({ title, value, onPick }) {
 
   useEffect(() => {
     if (text.length < 2 || (value && text === label(value))) { setOptions([]); return }
-    const t = setTimeout(() => searchLocations(text).then(setOptions).catch(() => setOptions([])), 300)
+        const unique = (list) => {
+      const seen = new Map()
+      for (const o of list) {
+        const prev = seen.get(o.iata)
+        if (!prev || (o.type === 'airport' && prev.type !== 'airport')) seen.set(o.iata, o)
+      }
+      return [...seen.values()]
+    }
+    const t = setTimeout(() => searchLocations(text).then((r) => setOptions(unique(r))).catch(() => setOptions([])), 300)
     return () => clearTimeout(t)
   }, [text]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <label className="field">
       {title}
-      <input value={text} placeholder="City or airport"
+            <input value={text} placeholder="City or airport" autoComplete="off" spellCheck={false} autoCorrect="off"
         onChange={(e) => { setText(e.target.value); onPick(null) }} />
       {options.length > 0 && (
         <ul className="options">

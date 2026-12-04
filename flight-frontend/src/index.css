@@ -213,3 +213,10 @@ body { margin:0; background:var(--night); color:var(--ink); font-family:'Space G
 .planner form button:disabled { opacity:.6; cursor:wait; }
 .planner form input:focus-visible, .planner form button:focus-visible, .planner-chips button:focus-visible { outline:2px solid var(--cabin); outline-offset:2px; }
 @media (max-width:640px) { .planner-log p { max-width:94%; } }
+
+/* airport dropdown fix */
+.search { overflow:visible; }
+.search-hero { z-index:6; }
+.options { max-height:300px; overflow-y:auto; }
+.searching .bar-plane { animation:cross2 1.4s ease-in-out infinite; }
+@keyframes cross2 { 0% { left:0; opacity:0; } 15%, 85% { opacity:1; } 100% { left:calc(100% - 36px); opacity:0; } }
