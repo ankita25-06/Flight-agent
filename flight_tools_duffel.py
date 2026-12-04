@@ -167,3 +167,10 @@ cities, aircraft, cabin, baggage, wifi, refundable/changeable, CO2, price + curr
 price verdict with its basis. If the verdict basis is weak (little history), say so plainly.
 Finish with a clear recommendation (best value / fastest / most flexible) plus the weather
 note, then ask whether to proceed. Never invent data - use tool results only."""
+
+# --- trip planning tools (nearby places, cab/bus/train) ---
+from trip_tools import TRIP_TOOLS, TRIP_FUNCS, TRIP_SYSTEM  # noqa: E402
+
+TOOLS += TRIP_TOOLS
+TOOL_FUNCS.update(TRIP_FUNCS)
+SYSTEM += TRIP_SYSTEM

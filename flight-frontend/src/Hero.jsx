@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { searchFlights, searchLocations } from './api'
 import Chat from './chat'
 import Plane from './Plane'
+import Planner from './Planner'
 
 const POPULAR = [
   { iata: 'DEL', city: 'Delhi', name: 'Indira Gandhi International' },
@@ -216,6 +217,8 @@ export default function Hero({ user, onSignOut }) {
         </section>
       )}
 
+      <Planner />
+
       <section className="popular">
         <h2>Popular destinations</h2>
         <div>
@@ -234,6 +237,7 @@ export default function Hero({ user, onSignOut }) {
       </section>
 
       <Chat trigger={chatTrigger} />
+
     </div>
   )
 }

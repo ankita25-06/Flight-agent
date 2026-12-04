@@ -191,3 +191,25 @@ body { margin:0; background:var(--night); color:var(--ink); font-family:'Space G
 .chat-chips button:focus-visible { outline:2px solid var(--cabin); outline-offset:2px; }
 .chat-log p { font-size:1.02rem; line-height:1.55; max-width:90%; }
 .f-price .inr { font-size:1.05rem; opacity:.9; }
+
+/* ---------- inline AI trip planner (paste at the bottom of index.css) ---------- */
+.planner { position:relative; z-index:2; max-width:1100px; margin:48px auto 0; padding:0 24px; }
+.planner h2 { margin:0 0 6px; font-family:'Playfair Display',serif; font-size:clamp(1.6rem,3.5vw,2.2rem); font-weight:600; }
+.planner-head p { margin:0 0 18px; max-width:60ch; line-height:1.5; opacity:.78; }
+.planner-box { display:flex; flex-direction:column; height:min(80vh,680px); border-radius:20px; overflow:hidden;
+  background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.14); backdrop-filter:blur(14px); }
+.planner-log { flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:12px; }
+.planner-log p { margin:0; padding:12px 14px; max-width:85%; border-radius:14px; font-size:1.02rem; line-height:1.6; white-space:pre-wrap; }
+.planner-log .assistant { align-self:flex-start; background:rgba(255,255,255,.08); }
+.planner-log .user { align-self:flex-end; background:var(--cabin); color:var(--night); }
+.planner-chips { display:flex; flex-wrap:wrap; gap:8px; padding:0 20px 12px; }
+.planner-chips button { padding:8px 14px; border-radius:999px; border:1px solid rgba(255,255,255,.25); background:none; color:var(--ink);
+  font:inherit; font-size:.9rem; cursor:pointer; transition:background .2s, color .2s; }
+.planner-chips button:hover:not(:disabled) { background:var(--champagne); color:var(--night); border-color:var(--champagne); }
+.planner-chips button:disabled { opacity:.5; cursor:wait; }
+.planner form { display:flex; gap:10px; padding:14px 20px; border-top:1px solid rgba(255,255,255,.12); }
+.planner form input { flex:1; padding:13px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.18); background:rgba(5,10,31,.6); color:var(--ink); font:inherit; }
+.planner form button { padding:0 22px; border:0; border-radius:12px; background:var(--cabin); color:var(--night); font:inherit; font-weight:600; cursor:pointer; }
+.planner form button:disabled { opacity:.6; cursor:wait; }
+.planner form input:focus-visible, .planner form button:focus-visible, .planner-chips button:focus-visible { outline:2px solid var(--cabin); outline-offset:2px; }
+@media (max-width:640px) { .planner-log p { max-width:94%; } }
