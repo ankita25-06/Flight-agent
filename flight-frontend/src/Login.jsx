@@ -4,11 +4,8 @@ import {
   updateProfile, sendPasswordResetEmail,
 } from 'firebase/auth'
 import { auth, googleProvider } from './firebase'
-import { playPlaneSound } from './sound'
 import Globe from './Globe'
-import IsoPlane from './IsoPlane'
 
-const FLIGHT_MS = 2600
 
 const ERRORS = {
   'auth/invalid-credential': 'Wrong email or password.',
@@ -20,10 +17,6 @@ const ERRORS = {
   'auth/popup-closed-by-user': '',
 }
 
-function FlyPlane({ go }) {
-  return <IsoPlane className={`fly-plane ${go ? 'takeoff' : ''}`} />
-}
-
 const GoogleG = () => (
   <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
     <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" />
@@ -33,7 +26,7 @@ const GoogleG = () => (
   </svg>
 )
 
-export default function Login({ onStart, onDone }) {
+export default function Login({ onStart }) {
   const [mode, setMode] = useState('signin')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -45,9 +38,8 @@ export default function Login({ onStart, onDone }) {
 
   const fail = (err) => setMsg({ text: ERRORS[err.code] ?? 'Something went wrong. Please try again.', ok: false })
   const finish = (user) => {
-    playPlaneSound(FLIGHT_MS / 1000)
     setFlying(true)
-    setTimeout(() => { onStart(user); onDone() }, FLIGHT_MS)
+    onStart(user) // App starts the map fly-over intro
   }
 
   const submit = async (e) => {
@@ -121,7 +113,6 @@ export default function Login({ onStart, onDone }) {
         </section>
       </div>
     </main>
-    <FlyPlane go={flying} />
     </>
   )
 }

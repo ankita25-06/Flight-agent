@@ -1,0 +1,15 @@
+.intro { position:fixed; inset:0; z-index:80; background:#bfe0ff; opacity:0; transition:opacity .6s ease; }
+.intro.fly, .intro.white, .intro.logo { opacity:1; }
+.intro.out { opacity:0; pointer-events:none; transition-duration:.9s; }
+.intro-canvas { position:absolute; inset:0; }
+.intro-canvas canvas { display:block; width:100%; height:100%; }
+.intro-white { position:absolute; inset:0; background:#fff; opacity:0; transition:opacity .8s ease; }
+.intro.white .intro-white, .intro.logo .intro-white, .intro.out .intro-white { opacity:1; }
+.intro-logo { position:absolute; inset:0; display:grid; place-content:center; text-align:center; opacity:0; transform:scale(.92); transition:opacity .7s ease, transform .9s ease; }
+.intro.logo .intro-logo, .intro.out .intro-logo { opacity:1; transform:none; }
+.intro-logo h1 { margin:0; font-family:'Playfair Display',serif; font-weight:600; font-size:clamp(3.4rem,10vw,7rem); line-height:1;
+  background:linear-gradient(135deg,#112250,#3B507D); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.intro-logo p { margin:12px 0 0; color:#3B507D; letter-spacing:.04em; }
+.intro-skip { position:absolute; right:24px; bottom:24px; z-index:2; padding:8px 16px; border-radius:999px; border:1px solid rgba(17,34,80,.35);
+  background:rgba(255,255,255,.7); color:#112250; font:inherit; font-size:.9rem; cursor:pointer; }
+@media (prefers-reduced-motion: reduce) { .intro, .intro-white, .intro-logo { transition-duration:.01s; } }
