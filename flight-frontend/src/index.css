@@ -38,7 +38,7 @@ body { margin:0; background:var(--night); color:var(--ink); font-family:'Space G
 @keyframes loginfade { 0%, 35% { opacity:1; } 100% { opacity:0; } }
 .fp-body { fill:var(--ivory); } .fp-wing { fill:var(--champagne); } .fp-engine { fill:var(--taupe); }
 .fp-cockpit { fill:var(--sapphire); } .fp-dots { fill:none; stroke:var(--sapphire); stroke-width:2.4; stroke-linecap:round; stroke-dasharray:.1 6; }
-.fly-plane.go { animation:flyby 2.6s cubic-bezier(.45,0,.55,1) forwards; }
+.fly-plane.takeoff { animation:flyby 2.6s cubic-bezier(.45,0,.55,1) forwards; }
 @keyframes flyby {
   0%   { opacity:0; transform:translate(105vw,-10vh) rotate(-5deg) scale(.7); }
   10%  { opacity:1; }
