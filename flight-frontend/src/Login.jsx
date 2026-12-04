@@ -21,7 +21,7 @@ const ERRORS = {
 }
 
 function FlyPlane({ go }) {
-  return <IsoPlane className={`fly-plane ${go ? 'go' : ''}`} />
+  return <IsoPlane className={`fly-plane ${go ? 'takeoff' : ''}`} />
 }
 
 const GoogleG = () => (
