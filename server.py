@@ -22,6 +22,45 @@ ORIGINS = ["http://localhost:5173"] + [
     o.strip() for o in os.environ.get("FRONTEND_ORIGIN", "").split(",") if o.strip()
 ]
 
+_rates: dict[str, tuple[float, float]] = {}  # currency -> (rate to INR, fetched_at)
+
+
+def rate_to_inr(currency: str):
+    """Cached currency -> INR rate (refreshed hourly). None if unavailable."""
+    currency = (currency or "").upper()
+    if currency == "INR":
+        return 1.0
+    hit = _rates.get(currency)
+    if hit and time.time() - hit[1] < 3600:
+        return hit[0]
+    for url, params in [
+        ("https://api.frankfurter.dev/v1/latest", {"base": currency, "symbols": "INR"}),
+        (f"https://api.frankfurter.dev/v2/rate/{currency.lower()}/inr", None),
+    ]:
+        try:
+            data = requests.get(url, params=params, timeout=8).json()
+            rate = (data.get("rates") or {}).get("INR") or data.get("rate")
+            if rate:
+                _rates[currency] = (float(rate), time.time())
+                return float(rate)
+        except Exception:
+            continue
+    return hit[0] if hit else None
+
+
+def add_inr(flights):
+    """Add an approximate rupee price (price_inr) to each flight."""
+    if isinstance(flights, list):
+        for f in flights:
+            rate = rate_to_inr(f.get("currency"))
+            if rate:
+                f["price_inr"] = round(f["price"] * rate)
+    return flights
+
+
+_search = TOOL_FUNCS["search_flights"]
+TOOL_FUNCS["search_flights"] = lambda **kw: add_inr(_search(**kw))  # chat searches get ₹ too
+
 app = FastAPI(title="Flight Agent API")
 app.add_middleware(
     CORSMiddleware,
@@ -67,7 +106,9 @@ def chat(req: ChatRequest):
     if req.context:
         messages.append({"role": "system", "content":
             "The user just searched on the website. Use these results instead of "
-            "searching again, unless they ask about a different trip:\n"
+            "searching again, unless they ask about a different trip. Reply in plain "
+            "text with short lines and no markdown tables. Quote prices in both the "
+            "original currency and Indian rupees (price_inr, approximate).\n"
             + json.dumps(req.context)[:12000]})
         
     messages += [{"role": m.role, "content": m.content}
@@ -120,6 +161,7 @@ def flights(
         raise HTTPException(status_code=502, detail=f"Flight provider unreachable: {e}")
     if isinstance(result, dict) and "error" in result:
         raise HTTPException(status_code=502, detail=result["error"])
+    add_inr(result)
     for f in result:
         f["price_insight"] = get_price_insight(origin, destination, f["price"])
     return result

@@ -89,6 +89,7 @@ function FlightCard({ f, cheapest, fastest }) {
       </div>
       <div className="f-price">
         <strong>{f.currency} {Number(f.price).toFixed(2)}</strong>
+        {f.price_inr != null && <span className="inr">≈ ₹{f.price_inr.toLocaleString('en-IN')}</span>}
         {verdict && <em title={f.price_insight.basis}>{verdict}</em>}
         {!Number.isNaN(until.getTime()) && (
           <small>Offer valid until {until.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small>
@@ -134,14 +135,16 @@ export default function Hero({ user, onSignOut }) {
       setStatus('done')
       if (results.length) {
         setChatTrigger({
-    id: Date.now(),
-    context: {
-      search: { from: from.iata, to: to.iata, date, adults, cabin },
-      flights: results.slice(0, 6).map(({ airline, flight_numbers, depart, arrive, duration, stops, via, cabin, baggage, refundable, changeable, co2_kg, price, currency, price_insight }) =>
-        ({ airline, flight_numbers, depart, arrive, duration, stops, via, cabin, baggage, refundable, changeable, co2_kg, price, currency, price_insight })),
-    },
-  })
-}
+          id: Date.now(),
+          context: {
+            search: { from: from.iata, to: to.iata, date, adults, cabin },
+            flights: results.slice(0, 6).map(
+              ({ airline, flight_numbers, depart, arrive, duration, stops, via, cabin, baggage, refundable, changeable, co2_kg, price, price_inr, currency, price_insight }) =>
+                ({ airline, flight_numbers, depart, arrive, duration, stops, via, cabin, baggage, refundable, changeable, co2_kg, price, price_inr, currency, price_insight })
+            ),
+          },
+        })
+      }
       setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
     } catch (err) {
       setError(err.message); setStatus('error')
