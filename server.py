@@ -39,6 +39,7 @@ class Msg(BaseModel):
 class ChatRequest(BaseModel):
     message: str
     history: list[Msg] = []
+    context: dict | None = None  # the search the user just ran
 
 
 def _llm(messages):
@@ -63,6 +64,12 @@ def health():
 @app.post("/chat")
 def chat(req: ChatRequest):
     messages = [{"role": "system", "content": SYSTEM}]
+    if req.context:
+        messages.append({"role": "system", "content":
+            "The user just searched on the website. Use these results instead of "
+            "searching again, unless they ask about a different trip:\n"
+            + json.dumps(req.context)[:12000]})
+        
     messages += [{"role": m.role, "content": m.content}
                  for m in req.history if m.role in ("user", "assistant")]
     messages.append({"role": "user", "content": req.message})

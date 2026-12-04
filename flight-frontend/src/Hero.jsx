@@ -58,6 +58,7 @@ const SORTS = {
 const clock = (iso) => String(iso).slice(11, 16)
 const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 const dayDiff = (a, b) => Math.round((new Date(String(b).slice(0, 10)) - new Date(String(a).slice(0, 10))) / 864e5)
+const [chatTrigger, setChatTrigger] = useState(null)
 
 function FlightCard({ f, cheapest, fastest }) {
   const plus = dayDiff(f.depart, f.arrive)
@@ -128,8 +129,19 @@ export default function Hero({ user, onSignOut }) {
     if (!from || !to || !date) { setError('Pick both airports from the list, and a date.'); return }
     setStatus('loading'); setError('')
     try {
-      setFlights(await searchFlights({ origin: from.iata, destination: to.iata, date, adults, cabin }))
+      const results = await searchFlights({ origin: from.iata, destination: to.iata, date, adults, cabin })
+      setFlights(results)
       setStatus('done')
+      if (results.length) {
+        setChatTrigger({
+    id: Date.now(),
+    context: {
+      search: { from: from.iata, to: to.iata, date, adults, cabin },
+      flights: results.slice(0, 6).map(({ airline, flight_numbers, depart, arrive, duration, stops, via, cabin, baggage, refundable, changeable, co2_kg, price, currency, price_insight }) =>
+        ({ airline, flight_numbers, depart, arrive, duration, stops, via, cabin, baggage, refundable, changeable, co2_kg, price, currency, price_insight })),
+    },
+  })
+}
       setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
     } catch (err) {
       setError(err.message); setStatus('error')
@@ -218,7 +230,7 @@ export default function Hero({ user, onSignOut }) {
         <article><h3>Ask the agent</h3><p>Not sure where to go? Chat with the agent and let it search for you.</p></article>
       </section>
 
-      <Chat />
+      <Chat trigger={chatTrigger} />
     </div>
   )
 }

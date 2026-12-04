@@ -17,9 +17,17 @@ export const searchLocations = (query) =>
 export const searchFlights = ({ origin, destination, date, adults, cabin }) =>
   request('/flights/search?' + new URLSearchParams({ origin, destination, date, adults, cabin }))
 
-export const sendChat = (message, history) =>
-  request('/chat', {
+export async function sendChat(message, history, context = null) {
+  const base = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
+  const res = await fetch(`${base}/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message, history }),
+    body: JSON.stringify({ message, history, context }),
   })
+  if (!res.ok) {
+    let detail = res.statusText
+    try { detail = (await res.json()).detail ?? detail } catch { /* keep statusText */ }
+    throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail))
+  }
+  return res.json()
+}

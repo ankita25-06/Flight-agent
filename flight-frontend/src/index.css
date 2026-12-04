@@ -32,16 +32,16 @@ body { margin:0; background:var(--night); color:var(--ink); font-family:'Space G
 .globe canvas { position:relative; display:block; width:100%; height:100%; }
 .flying .globe { transform:translateY(-50%) scale(1.12); }
 
-/* Plane flies in from the bottom-left, crosses over the globe and leaves at the top-right. */
-.fly-plane { position:fixed; left:0; top:0; z-index:60; width:clamp(130px,17vw,230px); opacity:0; pointer-events:none; filter:drop-shadow(0 26px 22px rgba(0,0,0,.4)); }
+/* Big 3D-style plane enters at the top-right, crosses over the globe and leaves at the bottom-left. */
+.fly-plane { position:fixed; left:0; top:0; z-index:60; width:clamp(280px,32vw,520px); opacity:0; pointer-events:none; filter:drop-shadow(0 30px 24px rgba(0,0,0,.4)); transform:translate(105vw,-8vh); }
 .fp-body { fill:var(--ivory); } .fp-wing { fill:var(--champagne); } .fp-engine { fill:var(--taupe); }
 .fp-cockpit { fill:var(--sapphire); } .fp-dots { fill:none; stroke:var(--sapphire); stroke-width:2.4; stroke-linecap:round; stroke-dasharray:.1 6; }
 .fly-plane.go { animation:flyby 2.6s cubic-bezier(.45,0,.55,1) forwards; }
 @keyframes flyby {
-  0%   { opacity:0; transform:translate(-18vw,105vh) rotate(38deg) scale(.6); }
+  0%   { opacity:0; transform:translate(105vw,-8vh) rotate(-5deg) scale(.7); }
   10%  { opacity:1; }
-  45%  { transform:translate(20vw,42vh) rotate(48deg) scale(1); }
-  100% { opacity:1; transform:translate(112vw,-45vh) rotate(52deg) scale(1.7); }
+  50%  { transform:translate(16vw,26vh) rotate(0deg) scale(1.05); }
+  100% { opacity:1; transform:translate(-58vw,80vh) rotate(5deg) scale(1.5); }
 }
 
 .card { grid-column:2; justify-self:center; width:min(440px,calc(100% - 48px)); position:relative; z-index:2; margin:32px 0; padding:34px 30px;
@@ -180,3 +180,10 @@ body { margin:0; background:var(--night); color:var(--ink); font-family:'Space G
 .f-price em { max-width:210px; font-style:normal; font-size:.8rem; opacity:.8; }
 .f-price small { font-size:.75rem; opacity:.55; }
 @media (max-width:640px) { .flight { flex-direction:column; } .f-price { justify-items:start; text-align:left; } .sortbar label { margin-left:0; } }
+
+/* ---------- chat suggestion chips ---------- */
+.chat-chips { flex-shrink:0; display:flex; flex-wrap:wrap; gap:6px; padding:8px 10px 0; }
+.chat-chips button { padding:6px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.25); background:none; color:var(--ink);
+  font:inherit; font-size:.8rem; cursor:pointer; transition:background .2s, color .2s; }
+.chat-chips button:hover { background:var(--champagne); color:var(--night); border-color:var(--champagne); }
+.chat-chips button:focus-visible { outline:2px solid var(--cabin); outline-offset:2px; }

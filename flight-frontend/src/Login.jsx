@@ -6,7 +6,7 @@ import {
 import { auth, googleProvider } from './firebase'
 import { playPlaneSound } from './sound'
 import Globe from './Globe'
-import Plane from './Plane'
+import IsoPlane from './IsoPlane'
 
 const FLIGHT_MS = 2600
 
@@ -21,7 +21,7 @@ const ERRORS = {
 }
 
 function FlyPlane({ go }) {
-  return <Plane className={`fly-plane ${go ? 'go' : ''}`} />
+  return <IsoPlane className={`fly-plane ${go ? 'go' : ''}`} />
 }
 
 const GoogleG = () => (
