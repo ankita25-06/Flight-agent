@@ -142,10 +142,9 @@ body { margin:0; background:var(--night); color:var(--ink); font-family:'Space G
 .d2 { width:240px; height:70px; left:55%; top:78%; animation:drift 26s ease-in-out infinite alternate-reverse; }
 .d3 { width:200px; height:60px; left:30%; top:12%; animation:drift 24s ease-in-out infinite alternate; }
 /* Stays on screen: shrinks and glides down the right side as you scroll, ending as a small plane beside the results. */
-.scroll-plane { position:fixed; right:5vw; top:9vh; z-index:1; width:clamp(220px,min(32vw,46vh),520px); pointer-events:none;
+.scroll-plane { position:fixed; left:0; top:0; z-index:1; width:clamp(220px,min(32vw,46vh),520px); pointer-events:none;
   filter:drop-shadow(0 30px 26px rgba(0,0,0,.45));
-  transform:translate(calc(var(--p,0) * 2vw), calc(var(--p,0) * 48vh)) rotate(calc(40deg + var(--p,0) * 110deg)) scale(calc(1 - var(--p,0) * .72));
-  opacity:calc(1 - var(--p,0) * .55); }
+  transform:translate(var(--tx,60vw),var(--ty,4vh)) rotate(var(--rot,40deg)) scale(var(--sc,1)); opacity:var(--op,1); }
 .nav, .search-hero, .results, .popular, .steps { position:relative; z-index:2; }
 .search-hero { min-height:calc(100vh - 76px); display:flex; flex-direction:column; justify-content:flex-end; padding-bottom:7vh; }
 .search-hero h1 { font-family:'Playfair Display',serif; max-width:12ch; line-height:1.05; }

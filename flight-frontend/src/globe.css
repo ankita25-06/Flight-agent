@@ -1,0 +1,21 @@
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&display=swap');
+
+/* Big wordmark + a tagline that is always readable */
+.panel .brand-wrap { left:48px; top:28px; }
+.panel .brand { font-family:'Syne',system-ui,sans-serif; font-weight:800; font-size:clamp(4rem,11vw,9.5rem); line-height:.9;
+  letter-spacing:-.035em; color:#F5F4F0; text-shadow:0 6px 40px rgba(5,10,40,.5); }
+.panel .tag { margin:16px 4px 0; padding:0; background:none; font-size:clamp(1.05rem,1.8vw,1.5rem); font-weight:500;
+  letter-spacing:.02em; color:#E7E2CE; text-shadow:0 2px 18px rgba(5,10,40,.75); }
+
+/* The 3D globe: sits lower-left so it never covers the text, fades in when loaded, can be dragged */
+.panel .globe { left:6%; top:64%; width:min(50vw,74vh); cursor:grab; touch-action:pan-y; opacity:0; transition:opacity .8s ease, transform 2.6s ease-in; }
+.panel .globe.ready { opacity:1; }
+.panel .globe.grabbing { cursor:grabbing; }
+
+.model-credit { position:absolute; left:48px; bottom:14px; z-index:3; margin:0; font-size:.72rem; color:rgba(245,244,240,.6); }
+.model-credit a { color:inherit; }
+
+@media (max-width:820px) {
+  .panel .globe { top:150px; left:50%; width:270px; margin-left:-135px; transform:none; }
+  .panel .brand { font-size:clamp(3.6rem,18vw,6rem); }
+}

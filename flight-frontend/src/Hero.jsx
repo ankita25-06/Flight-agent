@@ -123,11 +123,26 @@ export default function Hero({ user, onSignOut }) {
 
   // Scrolling drives --p (0 to 1): the big plane flies away and the next part slides in.
   const homeRef = useRef(null)
-  useEffect(() => {
+    useEffect(() => {
     window.scrollTo(0, 0)
+    const home = homeRef.current
+    let raw = 40
+    const mix = (a, b, t) => a + (b - a) * t
     const onScroll = () => {
-      const v = Math.min(1, window.scrollY / (window.innerHeight * 0.8))
-      homeRef.current?.style.setProperty('--p', v)
+      const y = window.scrollY, vw = window.innerWidth, vh = window.innerHeight
+      const p = Math.min(1, y / (vh * 0.8))
+      const w = Math.min(1, Math.max(0, (y - vh * 0.4) / (vh * 0.6)))
+      const W = Math.min(520, Math.max(220, Math.min(vw * 0.32, vh * 0.46))), H = W * 1.1
+      const ph = y / 420
+      const roamX = vw * (0.5 + 0.34 * Math.sin(ph)), roamY = vh * (0.5 + 0.2 * Math.sin(ph * 0.7 + 1))
+      const dx = vw * 0.34 * Math.cos(ph), dy = vh * 0.2 * 0.7 * Math.cos(ph * 0.7 + 1)
+      let a = (Math.atan2(dx, -dy) * 180) / Math.PI
+      a += 360 * Math.round((raw - a) / 360); raw = a
+      const cx = mix(vw * 0.95 - W / 2, roamX, w), cy = mix(vh * 0.09 + H / 2, roamY, w)
+      const s = home.style
+      s.setProperty('--p', p)
+      s.setProperty('--tx', `${cx - W / 2}px`); s.setProperty('--ty', `${cy - H / 2}px`)
+      s.setProperty('--rot', `${mix(40, raw, w)}deg`); s.setProperty('--sc', mix(1, 0.42, p)); s.setProperty('--op', mix(1, 0.6, p))
     }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
