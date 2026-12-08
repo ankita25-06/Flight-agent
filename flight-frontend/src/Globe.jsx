@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import './globe.css'
+// "Earth cartoon" by onirix, CC BY 4.0. Importing it makes the build fail loudly if the file is missing.
+import MODEL_URL from './assets/earth_cartoon.glb?url'
 
-// The model lives in public/earth_cartoon.glb ("Earth cartoon" by onirix, CC BY 4.0).
-const MODEL_URL = '/earth_cartoon.glb'
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 
 export default function Globe({ spinFast }) {
@@ -50,7 +50,13 @@ export default function Globe({ spinFast }) {
         el.classList.add('ready')
       },
       undefined,
-      (err) => console.error('Could not load the globe model', err)
+      (err) => {
+        console.error('Could not load the globe model', err)
+        if (disposed) return
+        // plain blue ball so the page never looks empty
+        spin.add(new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.MeshStandardMaterial({ color: '#2c4fc2', flatShading: true })))
+        el.classList.add('ready')
+      }
     )
 
     const resize = () => renderer.setSize(el.clientWidth || 1, el.clientWidth || 1, false)
