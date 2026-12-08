@@ -81,18 +81,25 @@ class ChatRequest(BaseModel):
     context: dict | None = None  # the search the user just ran
 
 
+FALLBACK_MODELS = [m.strip() for m in os.getenv("AI_FALLBACK_MODELS", "").split(",") if m.strip()]
+
 def _llm(messages):
-    """Call the LLM, retrying when a free-tier model is briefly overloaded (503)."""
-    for attempt in range(4):
-        try:
-            return client.chat.completions.create(
-                model=MODEL, messages=messages, tools=OAI_TOOLS,
-                tool_choice="auto", max_tokens=2000,
-            )
-        except Exception:
-            if attempt == 3:
-                raise
-            time.sleep(3 * (attempt + 1))
+    """Call the LLM; if a model is overloaded (503/429), retry briefly, then try the next model."""
+    models = [MODEL] + [m for m in FALLBACK_MODELS if m != MODEL]
+    last = None
+    for model in models:
+        for attempt in range(2):
+            try:
+                return client.chat.completions.create(
+                    model=model, messages=messages, tools=OAI_TOOLS,
+                    tool_choice="auto", max_tokens=2000,
+                )
+            except Exception as e:
+                last = e
+                if "503" not in str(e) and "429" not in str(e):
+                    raise
+                time.sleep(1.5 * (attempt + 1))
+    raise last
 
 
 @app.get("/health")
@@ -143,7 +150,11 @@ def chat(req: ChatRequest):
                 messages.append({"role": "tool", "tool_call_id": tc.id,
                                  "content": json.dumps(result)})
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"AI service error: {e}")
+        busy = "503" in str(e) or "429" in str(e)
+        raise HTTPException(
+            status_code=503 if busy else 502,
+            detail="The AI is very busy right now. Please try again in a minute." if busy else f"AI service error: {e}",
+        )
     return {"reply": "I couldn't finish that request. Please try again.", "tools_used": used}
 
 
