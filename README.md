@@ -51,7 +51,7 @@ Every step (`[Agent Action]`, `[Observation]`) is shown, so you can see how the 
 
 ## Roadmap
 
-- [ ] Web interface in TypeScript
+- [ ] Web interface in JavaScript
 - [ ] Chat loop with conversation memory
 - [ ] `book_flight` tool with an explicit confirmation step (test mode first)
 - [ ] Round trips and multiple passengers
