@@ -174,7 +174,8 @@ def flights(
         raise HTTPException(status_code=502, detail=result["error"])
     add_inr(result)
     for f in result:
-        f["price_insight"] = get_price_insight(origin, destination, f["price"])
+        f["price_insight"] = get_price_insight(
+            origin, destination, f["price"], f["currency"], cabin, adults)
     return result
 
 
