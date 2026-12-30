@@ -1,9 +1,10 @@
 import os
 import re
-import sqlite3
-from datetime import date as _date, datetime, timezone
+from datetime import date as _date
 
 import requests
+
+from db import price_history, save_price
 
 DUFFEL_URL = "https://api.duffel.com/air/offer_requests"
 
@@ -14,16 +15,6 @@ HEADERS = {
     "Content-Type" : "application/json",
 }
 
-#price history
-DB_PATH = "/tmp/price_history.db" if os.environ.get("VERCEL") else "price_history.db"
-db = sqlite3.connect(DB_PATH, check_same_thread=False)
-db.execute("CREATE TABLE IF NOT EXISTS prices (route TEXT, price REAL, currency TEXT, seen_at TEXT)")
-# Older databases lack these columns. Their old rows stay NULL and are ignored.
-_cols = {row[1] for row in db.execute("PRAGMA table_info(prices)")}
-for _name, _type in (("cabin", "TEXT"), ("adults", "INTEGER")):
-    if _name not in _cols:
-        db.execute(f"ALTER TABLE prices ADD COLUMN {_name} {_type}")
-db.commit()
 
 
 def _fmt_duration(iso: str | None) -> str | None:
@@ -84,12 +75,8 @@ def search_flights(origin, destination, date, cabin_class="economy", adults=1):
 
     if results:
         cheapest = results[0]
-        db.execute("INSERT INTO prices (route, price, currency, seen_at, cabin, adults) "
-                   "VALUES (?,?,?,?,?,?)",
-                   (f"{origin.upper()}-{destination.upper()}", cheapest["price"],
-                    cheapest["currency"], datetime.now(timezone.utc).isoformat(),
-                    cabin_class, adults))
-        db.commit()
+        save_price(f"{origin.upper()}-{destination.upper()}", cheapest["price"],
+                   cheapest["currency"], cabin_class, adults)
     return results
 
 #Tool 2 : Price verdict
@@ -105,9 +92,7 @@ def get_price_insight(origin, destination, price, cheapest, currency,
         return {"verdict": f"{gap}% above today's cheapest option",
                 "basis": "compared with the cheapest offer in this search"}
 
-    hist = [row[0] for row in db.execute(
-        "SELECT price FROM prices WHERE route=? AND currency=? AND cabin=? AND adults=?",
-        (route, currency, cabin_class, adults))]
+    hist = price_history(route, currency, cabin_class, adults)
 
     if len(hist) >= 20:
         cheaper = sum(p < price for p in hist)
