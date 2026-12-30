@@ -9,10 +9,11 @@ from dotenv import load_dotenv
 load_dotenv()  # must run BEFORE the imports below: they read the keys at import time
 
 import requests
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from auth import chat_user
 from flight_agent import client, MODEL, OAI_TOOLS
 from flight_tools_duffel import (
     HEADERS, SYSTEM, TOOL_FUNCS, get_price_insight, search_flights,
@@ -108,7 +109,7 @@ def health():
 
 
 @app.post("/chat")
-def chat(req: ChatRequest):
+def chat(req: ChatRequest, uid: str = Depends(chat_user)):
     messages = [{"role": "system", "content": SYSTEM}]
     if req.context:
         messages.append({"role": "system", "content":

@@ -1,6 +1,7 @@
 """Price history. Postgres when DATABASE_URL is set, otherwise a local SQLite file."""
 import os
 import sqlite3
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
@@ -37,6 +38,7 @@ def _setup(conn):
         for name, kind in (("cabin", "TEXT"), ("adults", "INTEGER")):
             if name not in cols:
                 conn.execute(f"ALTER TABLE prices ADD COLUMN {name} {kind}")
+    conn.execute("CREATE TABLE IF NOT EXISTS chat_hits (uid TEXT, at DOUBLE PRECISION)")
     conn.commit()
     _ready = True
 
@@ -57,3 +59,21 @@ def price_history(route, currency, cabin, adults):
         rows = conn.execute(_sql("SELECT price FROM prices WHERE route=? AND currency=? "
                                  "AND cabin=? AND adults=?"), (route, currency, cabin, adults))
         return [row[0] for row in rows.fetchall()]
+
+
+def allow_hit(uid, limit, window):
+    """Record a request and return True, or return False if the user is over the limit.
+    Kept in the database so that every server instance shares the same count."""
+    now = time.time()
+    with _connect() as conn:
+        # Lock first, so two simultaneous requests can't both take the last slot.
+        if DATABASE_URL:
+            conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (uid,))
+        else:
+            conn.execute("BEGIN IMMEDIATE")
+        conn.execute(_sql("DELETE FROM chat_hits WHERE uid=? AND at<?"), (uid, now - window))
+        count = conn.execute(_sql("SELECT COUNT(*) FROM chat_hits WHERE uid=?"), (uid,)).fetchone()[0]
+        if count >= limit:
+            return False
+        conn.execute(_sql("INSERT INTO chat_hits (uid, at) VALUES (?,?)"), (uid, now))
+        return True
