@@ -1,57 +1,113 @@
-# Flight Booking Agent
+# Redeye: AI flight agent
 
-An AI agent that finds flights for you, tells you whether the price looks low, and adds the weather at your destination, all in one clear answer.
+A web app that searches flights, says how each price compares, and helps plan trips with an AI agent.
 
-## What I made
+Live: https://redeye-flights.vercel.app
 
-I built a **ReAct-style AI agent** in Python. ReAct means the agent works in a loop of *Reason → Act → Observe*, instead of just guessing an answer:
+## Features
+
+- Flight search with price (and approximate INR), duration, stops, baggage, refund and change rules, and CO₂
+- Sorting by price, duration, stops or departure time
+- A price verdict for each offer
+- AI chat about your search results
+- Trip planner: nearby places and rough cab, bus or train options
+- Email and Google sign-in (Firebase)
+
+## How it works
 
 ```
-User question → Agent reasons → Agent calls a tool → Observation → Agent reasons → Final answer
+React app ──> FastAPI ──> Duffel (flights)
+                 │──────> Gemini (chooses and calls tools)
+                 │──────> Open-Meteo, Wikipedia, Frankfurter (weather, places, exchange rates)
+                 └──────> Postgres or SQLite (price history, rate limit)
 ```
 
-If you ask *"I want to book a flight from Austin to Zurich on 2026-12-15"*, the agent:
+In `/chat`, the model asks for a tool, the server runs it and returns the result, and this repeats for up to 10 steps until the model answers.
 
-1. **Searches flights** and collects the details: airline, flight numbers, departure and arrival times, duration, stops and layover cities, aircraft, cabin, baggage, wifi, refund and change rules, CO₂ emissions and price.
-2. **Checks the price** of every option and says whether it is low, typical or high for that route.
-3. **Looks up the weather** at the destination on the arrival day.
-4. **Writes a final answer** with a recommendation (best value, fastest, most flexible) and asks if you want to proceed.
-
-Every step (`[Agent Action]`, `[Observation]`) is shown, so you can see how the agent reached its answer.
-
-## Why I made it
-
-- To learn how AI agents actually work: an LLM that decides *which tool to use and when*, rather than only chatting.
-- Flight search sites show prices but rarely tell you clearly if a price is good. I wanted an agent that gives the details **and** an honest opinion on the price.
-- To build something with real APIs, using only free tiers and test modes, so it costs nothing to run.
-
-## APIs and tools used, and why
-
-| What | Used for | Why I chose it |
-|---|---|---|
-| **[Duffel API](https://duffel.com)** | Searching flight offers | Gives rich details per offer (baggage, refund and change rules, aircraft, CO₂), has instant self-serve signup, and a free **test mode**. I did not use Amadeus because its Self-Service developer portal was shut down on 17 July 2026. |
-| **[Google Gemini API](https://aistudio.google.com)** (the "brain") | Deciding which tool to call and writing the final answer | It has a free tier that needs no credit card. The code talks to it through the OpenAI-compatible endpoint. |
-| **[Open-Meteo](https://open-meteo.com)** | Weather at the destination | Free and needs no API key. The forecast covers about 16 days ahead. |
-| **SQLite** (built into Python) | Saving the cheapest fare of every search | Duffel has no price-history endpoint, so I build my own history. Once there are about 20 searches on a route, the "low / typical / high" verdict is based on real past prices. |
-| **OpenAI Python SDK** | Calling the LLM | One code path works with Gemini, Groq or Ollama just by changing the base URL, so I'm not locked into one provider. |
-
-## Project files
-
-| File | Purpose |
+| Tool | What it does |
 |---|---|
-| `flight_agent.py` | The agent loop: sends messages to the LLM, runs the tools it asks for, feeds the results back. |
-| `flight_tools_duffel.py` | The three tools (`search_flights`, `get_price_insight`, `get_destination_weather`), their schemas and the system prompt. |
-| `requirements.txt` | Python dependencies. |
+| `search_flights` | Searches Duffel offers |
+| `get_price_insight` | Compares a price |
+| `get_destination_weather` | Forecast for the arrival date |
+| `nearby_places` | Places within 10 km, from Wikipedia |
+| `get_ground_transport` | Estimated distance and time by cab, bus or train |
 
-## Things to know
+## Price verdict
 
-- **Test mode uses simulated airlines and prices.** Results such as "Duffel Airways" are fake, and no real money or bookings are involved.
-- **The price verdict is honest about its limits.** With little history, the agent says the basis is weak and compares only against the other offers from the same search.
-- **Free models are less reliable than paid ones** at following multi-step instructions, so the final answer should be checked against the raw tool output.
+Each search saves its cheapest fare. A search's cheapest offer is rated LOW, TYPICAL or HIGH against past searches with the same route, currency, cabin and passenger count, once there are at least 20. Other offers show how far they are above the cheapest.
 
-## Roadmap
+## Run locally
 
-- [ ] Web interface in JavaScript
-- [ ] Chat loop with conversation memory
-- [ ] `book_flight` tool with an explicit confirmation step (test mode first)
-- [ ] Round trips and multiple passengers
+You need Python 3.10+, Node 20.19+ or 22.12+, and keys for Duffel (test mode), Gemini and Firebase.
+
+`.env` in the project root:
+
+```
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=
+DUFFEL_TOKEN=
+FIREBASE_PROJECT_ID=
+# Optional. Remove the # to use a line.
+# Needed if the frontend is not on http://localhost:5173
+# FRONTEND_ORIGIN=
+# Postgres. Without it, a local SQLite file is used.
+# DATABASE_URL=
+# LLM_MODEL=
+# AI_FALLBACK_MODELS=model-a,model-b
+```
+
+`flight-frontend/.env.local`:
+
+```
+VITE_API_URL=http://localhost:8000
+VITE_FIREBASE_API_KEY=
+VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_APP_ID=
+# Optional: Apps Script URL that logs sign-ins (src/Code.gs)
+# VITE_SHEET_URL=
+```
+
+Backend:
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn server:app --reload --port 8000
+```
+
+Frontend, in a second terminal:
+
+```bash
+cd flight-frontend
+npm install
+npm run dev
+```
+
+In GitHub Codespaces, use the forwarded `app.github.dev` addresses for `VITE_API_URL` and `FRONTEND_ORIGIN`, make port 8000 public, and add the frontend domain to Firebase's authorized domains.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests cover the price verdict, `/chat` login and the rate limit. They run offline.
+
+## API
+
+| Endpoint | Login | Purpose |
+|---|---|---|
+| `GET /health` | No | Health check |
+| `GET /locations` | No | Airport and city suggestions |
+| `GET /flights/search` | No | Flight offers with price verdicts |
+| `POST /chat` | Yes, 20 per minute per user | AI agent |
+
+## Limitations
+
+- Duffel test mode: prices and offers are not real, and nothing can be booked.
+- The verdict ignores travel date and days until departure, and repeated searches all count.
+- `/flights/search` and `/locations` are open and not rate limited.
+- Chat message size is not capped.
+- Ground transport figures are estimates, not timetables.
