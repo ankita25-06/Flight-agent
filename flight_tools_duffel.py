@@ -18,6 +18,12 @@ HEADERS = {
 DB_PATH = "/tmp/price_history.db" if os.environ.get("VERCEL") else "price_history.db"
 db = sqlite3.connect(DB_PATH, check_same_thread=False)
 db.execute("CREATE TABLE IF NOT EXISTS prices (route TEXT, price REAL, currency TEXT, seen_at TEXT)")
+# Older databases lack these columns. Their old rows stay NULL and are ignored.
+_cols = {row[1] for row in db.execute("PRAGMA table_info(prices)")}
+for _name, _type in (("cabin", "TEXT"), ("adults", "INTEGER")):
+    if _name not in _cols:
+        db.execute(f"ALTER TABLE prices ADD COLUMN {_name} {_type}")
+db.commit()
 _last_search_prices: list[float] = []
 
 
@@ -80,35 +86,46 @@ def search_flights(origin, destination, date, cabin_class="economy", adults=1):
     if results:
         _last_search_prices[:] = [x["price"] for x in results]
         cheapest = results[0]
-        db.execute("INSERT INTO prices VALUES (?,?,?,?)",
+        db.execute("INSERT INTO prices (route, price, currency, seen_at, cabin, adults) "
+                   "VALUES (?,?,?,?,?,?)",
                    (f"{origin.upper()}-{destination.upper()}", cheapest["price"],
-                    cheapest["currency"], datetime.now(timezone.utc).isoformat()))
+                    cheapest["currency"], datetime.now(timezone.utc).isoformat(),
+                    cabin_class, adults))
         db.commit()
     return results
 
 #Tool 2 : Price verdict
-def get_price_insight(origin, destination, price):
+def get_price_insight(origin, destination, price, currency, cabin_class="economy", adults=1):
+    """History holds only the CHEAPEST fare of each search, so only a search's cheapest
+    offer is judged against it. Other offers are compared with today's cheapest."""
     route = f"{origin.upper()}-{destination.upper()}"
-    hist = [row[0] for row in db.execute("SELECT price FROM prices WHERE route=?", (route,))]
+    lo = min(_last_search_prices) if _last_search_prices else None
+
+    if lo is not None and price > lo:
+        gap = round((price - lo) / lo * 100, 1)
+        return {"verdict": f"{gap}% above today's cheapest option",
+                "basis": "compared with the cheapest offer in this search"}
+
+    hist = [row[0] for row in db.execute(
+        "SELECT price FROM prices WHERE route=? AND currency=? AND cabin=? AND adults=?",
+        (route, currency, cabin_class, adults))]
 
     if len(hist) >= 20:
-        pct = round(sum(p <= price for p in hist) / len(hist) * 100)
+        cheaper = sum(p < price for p in hist)
+        same = sum(p == price for p in hist)
+        pct = (cheaper + same / 2) / len(hist) * 100  # ties count as half
         verdict = "LOW - good deal" if pct <= 25 else "HIGH" if pct >= 75 else "TYPICAL"
         avg = sum(hist) / len(hist)
-        return {"verdict": verdict, "basis": f"{len(hist)} past searches on this route",
-                "cheaper_than_percent_of_past_fares": 100 - pct,
+        return {"verdict": verdict,
+                "basis": f"cheapest fares from {len(hist)} searches on this route, "
+                         "same cabin and passenger count",
                 "route_average": round(avg, 2),
                 "vs_average_percent": round((price - avg) / avg * 100, 1)}
 
-    # Not enough history yet -> relative verdict only (be honest about it)
-    if _last_search_prices:
-        lo = min(_last_search_prices)
-        gap = round((price - lo) / lo * 100, 1)
-        return {"verdict": "CHEAPEST of today's options" if gap <= 1
-                else f"{gap}% above today's cheapest option",
-                "basis": f"only {len(hist)} past searches - no reliable 'low/high' yet, "
-                         "compared against today's options only"}
-    return {"verdict": "unknown", "basis": "no data"}
+    if lo is not None:
+        return {"verdict": "CHEAPEST of today's options",
+                "basis": f"only {len(hist)} comparable searches - too few to call it low or high"}
+    return {"verdict": "unknown", "basis": "not enough comparable history"}
 
 
 #Tool 3 : Destination Weather
@@ -148,8 +165,11 @@ TOOLS = [
      "description": "Say whether a flight price is low/typical/high for the route. Call for each offer.",
      "input_schema": {"type": "object", "properties": {
          "origin": {"type": "string"}, "destination": {"type": "string"},
-         "price": {"type": "number"}},
-         "required": ["origin", "destination", "price"]}},
+         "price": {"type": "number"},
+         "currency": {"type": "string"},
+         "cabin_class": {"type": "string", "enum": ["economy", "premium_economy", "business", "first"]},
+         "adults": {"type": "integer"}},
+         "required": ["origin", "destination", "price", "currency", "cabin_class", "adults"]}},
     {"name": "get_destination_weather",
      "description": "Weather forecast for the destination city on the arrival date.",
      "input_schema": {"type": "object", "properties": {
