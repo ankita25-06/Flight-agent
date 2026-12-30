@@ -173,9 +173,10 @@ def flights(
     if isinstance(result, dict) and "error" in result:
         raise HTTPException(status_code=502, detail=result["error"])
     add_inr(result)
+    cheapest = min((f["price"] for f in result), default=0)
     for f in result:
         f["price_insight"] = get_price_insight(
-            origin, destination, f["price"], f["currency"], cabin, adults)
+            origin, destination, f["price"], cheapest, f["currency"], cabin, adults)
     return result
 
 
