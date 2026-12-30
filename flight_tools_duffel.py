@@ -24,7 +24,6 @@ for _name, _type in (("cabin", "TEXT"), ("adults", "INTEGER")):
     if _name not in _cols:
         db.execute(f"ALTER TABLE prices ADD COLUMN {_name} {_type}")
 db.commit()
-_last_search_prices: list[float] = []
 
 
 def _fmt_duration(iso: str | None) -> str | None:
@@ -84,7 +83,6 @@ def search_flights(origin, destination, date, cabin_class="economy", adults=1):
         })
 
     if results:
-        _last_search_prices[:] = [x["price"] for x in results]
         cheapest = results[0]
         db.execute("INSERT INTO prices (route, price, currency, seen_at, cabin, adults) "
                    "VALUES (?,?,?,?,?,?)",
@@ -95,14 +93,15 @@ def search_flights(origin, destination, date, cabin_class="economy", adults=1):
     return results
 
 #Tool 2 : Price verdict
-def get_price_insight(origin, destination, price, currency, cabin_class="economy", adults=1):
+def get_price_insight(origin, destination, price, cheapest, currency,
+                      cabin_class="economy", adults=1):
     """History holds only the CHEAPEST fare of each search, so only a search's cheapest
-    offer is judged against it. Other offers are compared with today's cheapest."""
+    offer is judged against it. Other offers are compared with `cheapest`, the lowest
+    price in the same search. The caller passes it in, so no state is shared."""
     route = f"{origin.upper()}-{destination.upper()}"
-    lo = min(_last_search_prices) if _last_search_prices else None
 
-    if lo is not None and price > lo:
-        gap = round((price - lo) / lo * 100, 1)
+    if price > cheapest:
+        gap = round((price - cheapest) / cheapest * 100, 1)
         return {"verdict": f"{gap}% above today's cheapest option",
                 "basis": "compared with the cheapest offer in this search"}
 
@@ -122,10 +121,8 @@ def get_price_insight(origin, destination, price, currency, cabin_class="economy
                 "route_average": round(avg, 2),
                 "vs_average_percent": round((price - avg) / avg * 100, 1)}
 
-    if lo is not None:
-        return {"verdict": "CHEAPEST of today's options",
-                "basis": f"only {len(hist)} comparable searches - too few to call it low or high"}
-    return {"verdict": "unknown", "basis": "not enough comparable history"}
+    return {"verdict": "CHEAPEST of today's options",
+            "basis": f"only {len(hist)} comparable searches - too few to call it low or high"}
 
 
 #Tool 3 : Destination Weather
@@ -166,10 +163,11 @@ TOOLS = [
      "input_schema": {"type": "object", "properties": {
          "origin": {"type": "string"}, "destination": {"type": "string"},
          "price": {"type": "number"},
+         "cheapest": {"type": "number", "description": "Lowest price in the same search results"},
          "currency": {"type": "string"},
          "cabin_class": {"type": "string", "enum": ["economy", "premium_economy", "business", "first"]},
          "adults": {"type": "integer"}},
-         "required": ["origin", "destination", "price", "currency", "cabin_class", "adults"]}},
+         "required": ["origin", "destination", "price", "cheapest", "currency", "cabin_class", "adults"]}},
     {"name": "get_destination_weather",
      "description": "Weather forecast for the destination city on the arrival date.",
      "input_schema": {"type": "object", "properties": {
